@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Messaging Panel - MAIL SHOP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Updated font-family to support multiple scripts (English, Bengali, Hindi, Urdu) */
+        body { 
+            font-family: 'Noto Sans', 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Noto Sans Arabic', sans-serif;
+            background-color: #f3f4f6; 
+        }
+        .btn { padding: 0.6rem 1.2rem; border-radius: 0.375rem; font-weight: 600; transition: all 0.2s; cursor: pointer; border: none; }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { background-color: #9ca3af; cursor: not-allowed; }
+        .btn-primary { background-color: #2563eb; color: white; }
+        .btn-primary:hover { background-color: #1d4ed8; }
+        .btn-success { background-color: #10b981; color: white; }
+        .btn-danger { background-color: #ef4444; color: white; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e5e7eb; word-break: break-word; }
+        th { background-color: #f9fafb; font-weight: 600; color: #374151; text-transform: uppercase; font-size: 0.75rem; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(4px); }
+        .modal-content { background-color: white; padding: 1.5rem; border-radius: 0.5rem; max-width: 90%; width: 500px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); }
+    </style>
+</head>
+<body>
+
+    <div id="admin-login-view" class="min-h-screen flex items-center justify-center bg-gray-100">
+        <div class="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-md">
+            <h1 class="text-3xl font-bold text-center text-gray-900">MAIL SHOP Admin Login</h1>
+            <input id="admin-email" type="email" placeholder="Admin Email" class="w-full px-4 py-2 border rounded-lg">
+            <input id="admin-password" type="password" placeholder="Password" class="w-full px-4 py-2 border rounded-lg">
+            <button id="admin-login-btn" class="w-full btn btn-primary">Login</button>
+        </div>
+    </div>
+
+    <div id="admin-dashboard" class="hidden p-8">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-3xl font-bold text-gray-800">User Management & Messaging</h1>
+            <button id="admin-logout-btn" class="btn bg-red-500 text-white">Logout</button>
+        </div>
+
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-2xl font-bold mb-4 text-blue-600">Telegram Bot Settings (Saved in Firebase)</h2>
+            <div class="space-y-4">
+                <div>
+                    <label for="telegram-bot-token-display" class="block font-semibold mb-1">Your Telegram Bot Token</label>
+                    <input type="text" id="telegram-bot-token-display" class="w-full p-2 border rounded-lg" placeholder="Enter your bot token here">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="url" id="button-url-input" class="w-full p-2 border rounded-lg" placeholder="Button URL (e.g., http://t.me/..)">
+                    <input type="text" id="button-text-input" class="w-full p-2 border rounded-lg" placeholder="Button Text (e.g., OPEN BOT)">
+                </div>
+                <button id="save-settings-btn" class="btn btn-success w-full">Save Telegram Settings to Firebase</button>
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-2xl font-bold mb-4">Send Message to All Users</h2>
+            <div class="space-y-4">
+                <textarea id="message-textarea" rows="4" class="w-full p-2 border rounded-lg" placeholder="Type your message here... / আপনার বার্তা এখানে লিখুন..." dir="auto"></textarea>
+                <input type="url" id="image-url" class="w-full p-2 border rounded-lg" placeholder="Image URL (Optional)">
+                
+                <p class="text-sm text-gray-500">Note: Button details (URL/Text) are loaded from the 'Telegram Bot Settings' above.</p>
+                
+                <button id="send-message-btn" class="btn btn-primary w-full">Send Message to All Users</button>
+                <div id="message-status" class="mt-4 text-sm"></div>
+            </div>
+        </div>
+        <div class="bg-white shadow-md rounded-lg overflow-x-auto">
+            <div class="p-4 flex justify-between items-center">
+                <input type="text" id="user-search" class="w-full max-w-sm px-4 py-2 border rounded-lg" placeholder="Search by name or User ID...">
+                <button id="download-excel-btn" class="btn btn-success">Download as Excel (CSV)</button>
+            </div>
+            <table class="min-w-full">
+                <thead><tr><th>Name</th><th>Telegram Chat ID</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="users-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="message-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h2 id="modal-title" class="text-xl font-bold mb-4">Send Message</h2>
+            <div class="space-y-3">
+                <input type="hidden" id="modal-chat-id">
+                <textarea id="modal-message-textarea" rows="4" class="w-full p-2 border rounded-lg" placeholder="Type your message... / আপনার বার্তা লিখুন..." dir="auto"></textarea>
+                <input type="url" id="modal-image-url" class="w-full p-2 border rounded-lg" placeholder="Image URL (Optional)">
+                <input type="url" id="modal-button-url" class="w-full p-2 border rounded-lg" placeholder="Button URL (Optional, uses saved default)">
+                <input type="text" id="modal-button-text" class="w-full p-2 border rounded-lg" placeholder="Button Text (Optional, uses saved default)">
+                <div class="flex justify-end space-x-3 pt-3">
+                    <button id="modal-cancel-btn" class="btn bg-gray-300">Cancel</button>
+                    <button id="modal-send-btn" class="btn btn-primary">Send Message</button>
+                </div>
+                 <div id="modal-status" class="mt-2 text-sm"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="custom-alert" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[200] p-4"><div class="bg-white rounded-lg p-6 w-full max-w-sm text-center shadow-xl"><p id="alert-message" class="mb-4 text-gray-800"></p><button id="alert-ok-btn" class="btn btn-primary px-6">OK</button></div></div>
+    <div id="custom-confirm" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[200] p-4"><div class="bg-white rounded-lg p-6 w-full max-w-sm text-center shadow-xl"><p id="confirm-message" class="mb-6 text-gray-800"></p><div class="flex justify-center space-x-4"><button id="confirm-cancel-btn" class="btn bg-gray-300 text-gray-800 px-6">Cancel</button><button id="confirm-ok-btn" class="btn btn-danger px-6">Confirm</button></div></div></div>
+
+    <script type="module">
+        // --- Firebase Configuration ---
+const firebaseConfig = {
+  apiKey: "AIzaSyClz7XBgYHuiF70711CSb6DzDULzN4Okc8",
+  authDomain: "tech-mail-market.firebaseapp.com",
+  databaseURL: "https://tech-mail-market-default-rtdb.firebaseio.com",
+  projectId: "tech-mail-market",
+  storageBucket: "tech-mail-market.firebasestorage.app",
+  messagingSenderId: "28333491796",
+  appId: "1:28333491796:web:caa5daa598b72550830fc1"
+};
+        const ADMIN_UIDS = ["H8Nrwo2lCOXVBTqTsynmAeOJSY52"];
+
+        // --- Global State for Telegram Settings ---
+        let telegramSettings = {
+            token: '',
+            buttonUrl: '',
+            buttonText: ''
+        };
+
+        // --- Firebase Imports ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+        import { getFirestore, collection, getDocs, query, orderBy, doc, updateDoc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+        // --- App Initialization ---
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const loginView = document.getElementById('admin-login-view');
+        const dashboardView = document.getElementById('admin-dashboard');
+        let allUsers = []; 
+
+        // --- NEW: Function to Load Telegram Settings from Firestore ---
+        async function loadTelegramSettings() {
+            try {
+                const settingsDoc = doc(db, "settings", "telegramBot");
+                const docSnap = await getDoc(settingsDoc);
+                if (docSnap.exists()) {
+                    telegramSettings = docSnap.data();
+                    // Update the fields in the UI
+                    document.getElementById('telegram-bot-token-display').value = telegramSettings.token || '';
+                    document.getElementById('button-url-input').value = telegramSettings.buttonUrl || '';
+                    document.getElementById('button-text-input').value = telegramSettings.buttonText || '';
+                } else {
+                    console.warn("Telegram settings document not found in Firestore. Using empty defaults.");
+                }
+            } catch (error) {
+                console.error("Error loading Telegram settings:", error);
+            }
+        }
+
+        // --- NEW: Function to Save Telegram Settings to Firestore ---
+        async function saveTelegramSettings() {
+            const token = document.getElementById('telegram-bot-token-display').value.trim();
+            const url = document.getElementById('button-url-input').value.trim();
+            const text = document.getElementById('button-text-input').value.trim();
+
+            if (!token) return showAlert("Bot Token cannot be empty.");
+
+            try {
+                await setDoc(doc(db, "settings", "telegramBot"), {
+                    token: token,
+                    buttonUrl: url,
+                    buttonText: text,
+                    updatedAt: new Date().toISOString()
+                });
+                telegramSettings = { token: token, buttonUrl: url, buttonText: text };
+                showAlert("Telegram settings saved successfully!");
+            } catch (error) {
+                showAlert("Failed to save settings: " + error.message);
+            }
+        }
+
+        window.onload = () => {
+            onAuthStateChanged(auth, async (user) => {
+                if (user && ADMIN_UIDS.includes(user.uid)) {
+                    loginView.style.display = 'none';
+                    dashboardView.style.display = 'block';
+                    await loadTelegramSettings(); // Load settings first
+                    loadUsers();
+                } else {
+                    if (user) signOut(auth);
+                    loginView.style.display = 'flex';
+                    dashboardView.style.display = 'none';
+                }
+            });
+            setupEventListeners();
+        };
+
+        function setupEventListeners() {
+            document.getElementById('admin-login-btn').addEventListener('click', handleAdminLogin);
+            document.getElementById('admin-logout-btn').addEventListener('click', () => signOut(auth));
+            document.getElementById('user-search').addEventListener('input', (e) => filterUsers(e.target.value));
+            document.getElementById('download-excel-btn').addEventListener('click', downloadAsCsv);
+            document.getElementById('send-message-btn').addEventListener('click', sendMessageToAll);
+            document.getElementById('save-settings-btn').addEventListener('click', saveTelegramSettings); // New Listener for saving settings
+            document.getElementById('alert-ok-btn').onclick = () => document.getElementById('custom-alert').classList.add('hidden');
+            
+            // Modal Listeners
+            document.getElementById('modal-cancel-btn').addEventListener('click', () => document.getElementById('message-modal').classList.add('hidden'));
+            document.getElementById('modal-send-btn').addEventListener('click', handleSendIndividualMessage);
+        }
+
+        async function handleAdminLogin() {
+            const email = document.getElementById('admin-email').value;
+            const password = document.getElementById('admin-password').value;
+            if(!email || !password) return showAlert('Please enter email and password.');
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                if (!ADMIN_UIDS.includes(userCredential.user.uid)) {
+                    await signOut(auth);
+                    showAlert("You are not authorized to access this panel.");
+                }
+            } catch (error) { showAlert("Login failed: " + error.message); }
+        }
+        
+        async function loadUsers() {
+            const tableBody = document.getElementById('users-table-body');
+            tableBody.innerHTML = `<tr><td colspan="5" class="text-center p-4">Loading...</td></tr>`;
+            try {
+                // Ensure to import `collection`, `getDocs`, `query`, and `orderBy`
+                const snapshot = await getDocs(query(collection(db, "users"), orderBy("createdAt", "desc")));
+                allUsers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderUsers(allUsers);
+            } catch (error) {
+                 tableBody.innerHTML = `<tr><td colspan="5" class="text-center text-red-500 p-4">Failed to load users.</td></tr>`;
+                 console.error("Error loading users:", error);
+            }
+        }
+
+        function filterUsers(searchTerm) {
+             const term = searchTerm.toLowerCase();
+             const filteredUsers = allUsers.filter(user => (user.name || '').toLowerCase().includes(term) || (user.tgChatId || '').toString().includes(term));
+             renderUsers(filteredUsers);
+        }
+
+        function renderUsers(users) {
+            const tableBody = document.getElementById('users-table-body');
+            if (users.length === 0) { tableBody.innerHTML = `<tr><td colspan="5" class="text-center p-4">No users found.</td></tr>`; return; }
+            tableBody.innerHTML = users.map(user => {
+                const isBlocked = user.isBlocked || false;
+                const userDataString = JSON.stringify({id: user.id, name: user.name, tgChatId: user.tgChatId}).replace(/"/g, "'");
+                return `<tr>
+                    <td>${user.name || 'N/A'}</td>
+                    <td>${user.tgChatId}</td>
+                    <td>৳${(user.balance || 0).toFixed(2)}</td>
+                    <td><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${isBlocked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}">${isBlocked ? 'Blocked' : 'Active'}</span></td>
+                    <td class="space-x-2 whitespace-nowrap">
+                        <button class="btn text-xs ${isBlocked ? 'btn-success' : 'btn-danger'}" onclick="window.toggleBlockUser('${user.id}', ${isBlocked})">${isBlocked ? 'Unblock' : 'Block'}</button>
+                        <button class="btn text-xs btn-primary" onclick="window.openMessageModal(${userDataString})">Message</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        window.toggleBlockUser = (userId, isBlocked) => {
+            const action = isBlocked ? 'unblock' : 'block';
+            showConfirm(`Are you sure you want to ${action} this user?`, async () => {
+                // Ensure to import `doc` and `updateDoc`
+                await updateDoc(doc(db, "users", userId), { isBlocked: !isBlocked });
+                showAlert(`User successfully ${action}ed.`);
+                loadUsers();
+            });
+        };
+
+        window.openMessageModal = (user) => {
+            document.getElementById('modal-title').innerText = `Send Message to ${user.name || user.tgChatId}`;
+            document.getElementById('modal-chat-id').value = user.tgChatId;
+            document.getElementById('modal-message-textarea').value = '';
+            document.getElementById('modal-image-url').value = '';
+            // Populate modal button fields with saved defaults
+            document.getElementById('modal-button-text').value = telegramSettings.buttonText || '';
+            document.getElementById('modal-button-url').value = telegramSettings.buttonUrl || '';
+            document.getElementById('modal-status').innerText = '';
+            document.getElementById('message-modal').classList.remove('hidden');
+        };
+        
+        async function handleSendIndividualMessage() {
+            const chatId = document.getElementById('modal-chat-id').value;
+            const message = document.getElementById('modal-message-textarea').value;
+            const imageUrl = document.getElementById('modal-image-url').value;
+            // Use potentially modified button details from the modal
+            const buttonText = document.getElementById('modal-button-text').value;
+            const buttonUrl = document.getElementById('modal-button-url').value;
+            
+            const statusDiv = document.getElementById('modal-status');
+            const sendBtn = document.getElementById('modal-send-btn');
+            
+            if (!chatId || !message) {
+                return showAlert("Message cannot be empty.");
+            }
+
+            sendBtn.disabled = true;
+            statusDiv.innerText = "Sending...";
+
+            const success = await sendTelegramMessage(chatId, message, imageUrl, { text: buttonText, url: buttonUrl });
+            
+            if (success) {
+                statusDiv.innerText = "Message sent successfully!";
+                setTimeout(() => document.getElementById('message-modal').classList.add('hidden'), 1500);
+            } else {
+                statusDiv.innerText = "Failed to send message.";
+            }
+            sendBtn.disabled = false;
+        }
+
+        async function sendMessageToAll() {
+            const message = document.getElementById('message-textarea').value;
+            const imageUrl = document.getElementById('image-url').value;
+            // Use saved settings for buttons
+            const buttonText = telegramSettings.buttonText;
+            const buttonUrl = telegramSettings.buttonUrl;
+            const statusDiv = document.getElementById('message-status');
+
+            if (!message) return showAlert("Message cannot be empty.");
+
+            const chatIds = allUsers.map(user => user.tgChatId).filter(id => id);
+            if (chatIds.length === 0) return showAlert("No users with a valid Telegram Chat ID found.");
+
+            const sendBtn = document.getElementById('send-message-btn');
+            sendBtn.disabled = true;
+            sendBtn.innerText = "Sending...";
+
+            let successCount = 0, errorCount = 0;
+            for (let i = 0; i < chatIds.length; i++) {
+                statusDiv.innerHTML = `Processing ${i + 1} of ${chatIds.length}... Success: ${successCount}, Failed: ${errorCount}`;
+                const success = await sendTelegramMessage(chatIds[i], message, imageUrl, { text: buttonText, url: buttonUrl });
+                if (success) successCount++; else errorCount++;
+                await new Promise(resolve => setTimeout(resolve, 100)); // Rate limit
+            }
+
+            statusDiv.innerHTML = `<strong>Finished!</strong> Sent successfully to ${successCount} users. Failed for ${errorCount} users.`;
+            sendBtn.disabled = false;
+            sendBtn.innerText = "Send Message to All Users";
+        }
+
+        async function sendTelegramMessage(chatId, text, photoUrl, button) {
+            const botToken = telegramSettings.token; 
+            if (!botToken) {
+                showAlert("Error: Telegram Bot Token not found. Please save it in the settings section.");
+                return false;
+            }
+
+            let endpoint = `https://api.telegram.org/bot${botToken}/`;
+            const payload = { chat_id: chatId };
+
+            // Corrected JSON structure for inline keyboard
+            if (button && button.text && button.url) {
+                payload.reply_markup = JSON.stringify({
+                    inline_keyboard: [
+                        [{ text: button.text, url: button.url }]
+                    ]
+                });
+            }
+
+            if (photoUrl) {
+                endpoint += 'sendPhoto';
+                payload.photo = photoUrl;
+                payload.caption = text;
+                payload.parse_mode = 'HTML';
+            } else {
+                endpoint += 'sendMessage';
+                payload.text = text;
+                payload.parse_mode = 'HTML';
+            }
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (!result.ok) console.error(`Failed for ${chatId}:`, result.description);
+                return result.ok;
+            } catch (error) {
+                console.error(`Network error for ${chatId}:`, error);
+                return false;
+            }
+        }
+
+        function downloadAsCsv() {
+            if (allUsers.length === 0) return showAlert("No users to download.");
+            let csvContent = "data:text/csv;charset=utf-8,Name,Telegram Chat ID,Balance,Status\n";
+            allUsers.forEach(user => {
+                const name = user.name || 'N/A';
+                const chatId = user.tgChatId || '';
+                const balance = (user.balance || 0).toFixed(2);
+                const status = (user.isBlocked || false) ? 'Blocked' : 'Active';
+                csvContent += `"${name}","${chatId}","${balance}","${status}"\n`;
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "mail_shop_users.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showAlert(message) {
+            document.getElementById('alert-message').textContent = message;
+            document.getElementById('custom-alert').classList.remove('hidden');
+        }
+        
+        function showConfirm(message, onConfirm) {
+            const confirmModal = document.getElementById('custom-confirm');
+            document.getElementById('confirm-message').textContent = message;
+            confirmModal.classList.remove('hidden');
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            
+            const okListener = () => { onConfirm(); cleanup(); };
+            const cancelListener = () => cleanup();
+
+            function cleanup() {
+                confirmModal.classList.add('hidden');
+                okBtn.removeEventListener('click', okListener);
+                cancelBtn.removeEventListener('click', cancelListener);
+            }
+            
+            okBtn.addEventListener('click', okListener, { once: true });
+            cancelBtn.addEventListener('click', cancelListener, { once: true });
+        }
+        
+        // Make functions globally accessible for inline onclick handlers
+        window.toggleBlockUser = toggleBlockUser;
+        window.openMessageModal = openMessageModal;
+    </script>
+</body>
+</html>
